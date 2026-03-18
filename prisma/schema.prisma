@@ -1,0 +1,119 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// User model - role: "PATIENT" | "DOCTOR" | "ADMIN"
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  password     String
+  role         String   @default("PATIENT")
+  profileImage String?
+  phone        String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  tokens        Token[]        @relation("PatientTokens")
+  doctor        Doctor?
+  sessions      Session[]
+  notifications Notification[]
+
+  @@map("users")
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+// Doctor model - linked to a user with role DOCTOR
+model Doctor {
+  id             String   @id @default(cuid())
+  userId         String   @unique
+  specialization String
+  department     String
+  qualification  String
+  experience     Int      @default(0)
+  isAvailable    Boolean  @default(true)
+  avgConsultTime Int      @default(10)
+  roomNumber     String?
+  bio            String?
+  rating         Float    @default(0)
+  totalReviews   Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  queues Queue[]
+  tokens Token[]
+
+  @@map("doctors")
+}
+
+// Queue model - status: "OPEN" | "PAUSED" | "CLOSED"
+model Queue {
+  id          String   @id @default(cuid())
+  doctorId    String
+  date        DateTime @default(now())
+  status      String   @default("OPEN")
+  maxCapacity Int      @default(50)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  doctor Doctor  @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  tokens Token[]
+
+  @@map("queues")
+}
+
+// Token model - status: "WAITING" | "CALLED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | "NO_SHOW"
+model Token {
+  id            String    @id @default(cuid())
+  tokenNumber   Int
+  patientId     String
+  doctorId      String
+  queueId       String
+  status        String    @default("WAITING")
+  symptoms      String?
+  notes         String?
+  estimatedTime Int?
+  calledAt      DateTime?
+  completedAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  patient User   @relation("PatientTokens", fields: [patientId], references: [id], onDelete: Cascade)
+  doctor  Doctor @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  queue   Queue  @relation(fields: [queueId], references: [id], onDelete: Cascade)
+
+  @@unique([queueId, tokenNumber])
+  @@map("tokens")
+}
+
+// Notification model - type: "INFO" | "WARNING" | "SUCCESS" | "URGENT"
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  message   String
+  type      String   @default("INFO")
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notifications")
+}
